@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spend and Streak</title>
+<meta name="claude:search" content="An expense tracker and habit tracker in one page. Add expenses in rupees and see the monthly total, or add habits, tick them daily and see streaks. Two tabs in a simple single column.">
+<style>
+:root{--bg:#f2f4fb;--card:#fff;--ink:#1c2140;--mute:#5a6085;--accent:#3b4cca;--on:#fff;--line:#d5d9ee;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12142a;--card:#1d2040;--ink:#eceefc;--mute:#a6abd0;--accent:#9aa6ff;--on:#12142a;--line:#333862;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12142a;--card:#1d2040;--ink:#eceefc;--mute:#a6abd0;--accent:#9aa6ff;--on:#12142a;--line:#333862;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:28rem;margin:auto;padding:1rem}
+input,button{font:inherit;padding:.6rem;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input{width:100%;margin-bottom:.5rem}
+button{cursor:pointer}
+.main,nav button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+nav{display:flex;gap:.5rem;margin-bottom:1rem}nav button{flex:1}
+ul{list-style:none;padding:0}
+li{display:flex;gap:.5rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.6rem;margin-bottom:.5rem}
+li span{flex:1;overflow-wrap:anywhere}
+small{color:var(--mute);display:block}
+#hlist li{display:block}
+.day{display:flex;gap:.8rem;align-items:center;padding:.3rem 0;border-top:1px solid var(--line)}
+.day input{width:1.2rem;height:1.2rem;margin:0 .3rem 0 0;vertical-align:middle}
+.big{font-size:2.4rem;font-weight:700}
+h1{margin:0 0 1rem;padding:1rem;border-radius:1rem;text-align:center;font-size:1.5rem;color:#fff;background:linear-gradient(120deg,#6d28d9,#be185d,#c2410c)}
+nav button,.main{border-radius:2rem;font-weight:700}
+.main,nav button[aria-pressed="true"]{background:linear-gradient(120deg,#6d28d9,#be185d);color:#fff;border-color:transparent}
+#exp>small,#total{text-align:center}
+li{border-left:.5rem solid #7c3aed}
+li:nth-child(4n+2){border-left-color:#db2777}
+li:nth-child(4n+3){border-left-color:#ea580c}
+li:nth-child(4n){border-left-color:#0d9488}
+.day input[data-k="done"]{accent-color:#16a34a}
+.day input[data-k="missed"]{accent-color:#dc2626}
+</style>
+</head>
+<body>
+<main>
+<h1>✨ Spend and Streak 🚀</h1>
+<nav><button id="t1" aria-pressed="true">💸 Expenses</button><button id="t2" aria-pressed="false">🌱 Habits</button></nav>
+<section id="exp">
+<small>🗓️ Spent this month</small><div class="big" id="total"></div>
+<input id="what" placeholder="What did you spend on?" aria-label="Expense name">
+<input id="amt" type="number" inputmode="decimal" min="0" placeholder="Amount in ₹" aria-label="Amount">
+<button class="main" id="addE">➕ Add expense</button>
+<ul id="elist"></ul>
+</section>
+<section id="hab" hidden>
+<input id="habit" placeholder="New habit, like reading" aria-label="Habit name">
+<label for="days">How many days do you want to track?</label>
+<input id="days" type="number" inputmode="numeric" min="1" max="365" value="21">
+<button class="main" id="addH">🎯 Add habit</button>
+<ul id="hlist"></ul>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let s={e:[],h:[]};
+try{Object.assign(s,JSON.parse(localStorage.getItem('sns'))||{})}catch(e){}
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const rs=n=>'₹'+n.toLocaleString('en-IN');
+function streak(h){const d=new Date();if(!h.done.includes(key(d)))d.setDate(d.getDate()-1);let n=0;while(h.done.includes(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+function row(list,title,sub,buttons){
+const li=document.createElement('li'),sp=document.createElement('span'),sm=document.createElement('small');
+sp.textContent=title;sm.textContent=sub;sp.append(sm);li.append(sp);
+buttons.forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();draw()};li.append(b)});
+$(list).append(li)}
+function draw(){
+const today=key(new Date());
+$('total').textContent=rs(s.e.filter(x=>x.d.slice(0,7)===today.slice(0,7)).reduce((a,x)=>a+x.a,0));
+$('elist').textContent='';$('hlist').textContent='';
+s.e.forEach((x,i)=>row('elist','🧾 '+x.n+' '+rs(x.a),x.d,[['🗑️ Delete',()=>s.e.splice(i,1)]]));
+s.h.forEach((h,i)=>habit(h,i,today));
+try{localStorage.setItem('sns',JSON.stringify(s))}catch(e){}}
+function habit(h,i,today){
+h.days=h.days||21;h.start=h.start||[...h.done].sort()[0]||today;h.missed=h.missed||[];
+const li=document.createElement('li'),det=document.createElement('details'),sum=document.createElement('summary'),title=document.createElement('b'),info=document.createElement('small');
+title.textContent=h.n;
+const d=new Date(h.start+'T00:00'),rows=[];let done=0,missed=0;
+for(let n=1;n<=h.days;n++,d.setDate(d.getDate()+1)){
+const k=key(d),r=document.createElement('div'),name=document.createElement('span');
+r.className='day';name.textContent='Day '+n+', '+d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});name.style.flex=1;r.append(name);
+if(h.done.includes(k))done++;if(h.missed.includes(k))missed++;
+[['✅ Done','done','missed'],['❌ Missed','missed','done']].forEach(([text,mine,other])=>{
+const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.k=mine;c.checked=h[mine].includes(k);
+c.onchange=()=>{h[mine]=h[mine].filter(x=>x!==k);if(c.checked){h[mine].push(k);h[other]=h[other].filter(x=>x!==k)}draw()};
+l.append(c,text);r.append(l)});
+rows.push(r)}
+info.textContent='✅ '+done+' done, ❌ '+missed+' missed, of '+h.days+' days. 🔥 Streak: '+streak(h);
+sum.append(title,info);det.append(sum,...rows);det.open=!!h.open;det.ontoggle=()=>{h.open=det.open;try{localStorage.setItem('sns',JSON.stringify(s))}catch(e){}};
+const del=document.createElement('button');del.textContent='🗑️ Delete habit';del.onclick=()=>{s.h.splice(i,1);draw()};
+det.append(del);li.append(det);$('hlist').append(li)}
+$('addE').onclick=()=>{const n=$('what').value.trim(),a=+$('amt').value;if(!n||!(a>0))return;s.e.unshift({n,a,d:key(new Date())});$('what').value=$('amt').value='';draw()};
+$('addH').onclick=()=>{const n=$('habit').value.trim();if(!n)return;const days=Math.min(365,Math.max(1,Math.floor(+$('days').value)||21));s.h.push({n,days,start:key(new Date()),done:[],missed:[],open:true});$('habit').value='';draw()};
+function tab(h){$('exp').hidden=h;$('hab').hidden=!h;$('t1').setAttribute('aria-pressed',!h);$('t2').setAttribute('aria-pressed',h)}
+$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
+draw();
+</script>
+</body>
+</html>
